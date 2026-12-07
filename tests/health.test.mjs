@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseHealthText,parseHealthFile} from '../core/health.mjs';
+const opts={today:'2026-12-20',zone:'UTC',now:Date.parse('2026-12-20T20:00:00Z')};
+const row=(source,start,end,value)=>`<Record type="HKQuantityTypeIdentifierStepCount" sourceName="${source}" startDate="2026-12-20T${start}:00Z" endDate="2026-12-20T${end}:00Z" value="${value}"/>`;
+test('step imports keep phone and watch separate and skip duplicates and overlaps',()=>{const text=row('Watch','08:00','08:10',100)+row('Phone','08:00','08:10',90)+row('Watch','08:00','08:10',100)+row('Watch','08:05','08:15',80)+row('Watch','08:15','08:20',50);const r=parseHealthText(text,'xml',opts);assert.equal(r.find(x=>x.name==='Watch').steps,150);assert.equal(r.find(x=>x.name==='Watch').duplicates,1);assert.equal(r.find(x=>x.name==='Watch').skipped,1);assert.equal(r.find(x=>x.name==='Phone').steps,90);});
+test('imports exclude future, invalid and cross-window samples',()=>{const text=row('Watch','03:55','04:05',100)+row('Watch','21:00','21:10',100)+row('Watch','10:00','10:10',-10)+row('Watch','09:00','09:10',80);assert.equal(parseHealthText(text,'xml',opts)[0].steps,80);});
+test('CSV respects quotes and streaming XML gives the same totals',async()=>{const csv='startDate,endDate,value,sourceName\n2026-12-20T08:00:00Z,2026-12-20T08:10:00Z,100,"Watch, personal"';assert.equal(parseHealthText(csv,'csv',opts)[0].name,'Watch, personal');const file=new File([row('Watch','08:00','08:10',100)],'export.xml');assert.equal((await parseHealthFile(file,opts))[0].steps,100);assert.throws(()=>parseHealthText('bad,columns\na,b','csv',opts));});

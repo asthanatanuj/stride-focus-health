@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dayKey,nextReset,splitFocus,scoreDay,nutritionScore,streakInfo,scoredRecord,weeklyScore,makeState,makeRecord,addDays,round} from '../dist/scoring.mjs';
+import {dayKey,nextReset,splitFocus,scoreDay,nutritionScore,streakInfo,scoredRecord,weeklyScore,makeState,makeRecord,addDays,round} from '../core/scoring.mjs';
 const zone='America/Los_Angeles',today='2026-12-20',state=()=>makeState(today,zone);
 function full(profile){return {...makeRecord(profile),steps:10000,entries:[{type:'focus',minutes:360},{type:'workout'},{type:'cardio',minutes:30},{type:'food',...profile.targets}]};}
 function run(days,end=today){const s=makeState(end,zone);for(let i=days-1;i>=0;i--)s.records[addDays(end,-i)]=full(s.profile);return s;}
