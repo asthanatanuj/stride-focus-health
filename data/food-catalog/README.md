@@ -97,7 +97,10 @@ database. Change `VERSION` for a new snapshot and retain its source manifest.
 
 Hosting
 
-The catalog is served as versioned static assets. The Worker reads only the
+The app uses a smaller projection of the catalog as versioned static assets;
+the full SQLite and JSONL exports retain all imported fields. Display shards
+omit unused extra nutrient, category and alias fields (aliases stay searchable
+through the index), and shorten long menu descriptions. The Worker reads only the
 shards needed for a search with a bounded cache. It is not bundled into the
 Worker JavaScript and does not consume the app's D1 database allocation.
 No database API key or always-on home PC is needed for local-catalog searches.

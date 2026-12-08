@@ -120,6 +120,15 @@ def source_food(source, name, food_id, **extra):
             "unit": "g", "per": 100, "servings": [], **extra}
 
 
+def app_food(food):
+    """Project display fields for static hosting; full exports keep every field."""
+    unused = {"fiber", "sugar", "sodium", "category", "published", "energyNutrient", "aliases", "sourceBuildId", "fdcIds", "preparation"}
+    result = {k: v for k, v in food.items() if k not in unused}
+    if len(result.get("description", "")) > 650:
+        result["description"] = result["description"][:650] + "…"
+    return result
+
+
 def usda_food(x, source):
     amounts = {n.get("nutrient", {}).get("id"): numeric(n.get("amount")) for n in x.get("foodNutrients", [])}
     energy_id = next((k for k in [1008, 2048, 2047] if amounts.get(k) is not None), 1008)
@@ -322,7 +331,7 @@ def export(staging, args, stats, manifest_sources):
             db.execute("INSERT INTO foods VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (f["id"], f["name"], f.get("brand", ""), collection, source, f["country"], f.get("year"), f.get("barcode", ""), f["unit"], f["per"], *[f.get(k) for k in FIELDS], int(f["complete"]), body))
             db.execute("INSERT INTO search(rowid,name,brand,aliases,barcode) VALUES (?,?,?,?,?)", (i + 1, f["name"], f.get("brand", ""), aliases, f.get("barcode", "")))
             jsonl.write(body + "\n")
-            doc.append(f)
+            doc.append(app_food(f))
             count += 1
             if len(doc) == 500:
                 (assets / "docs" / f"{blocks}.json").write_text(compact(doc), encoding="utf8")
