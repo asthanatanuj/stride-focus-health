@@ -1,5 +1,6 @@
 import {dayKey,addDays,nextReset,scoreDay,scoredRecord,streakInfo,weeklyScore,makeState,round,splitFocus} from './scoring.mjs';
-import {catalog,normalizeProduct} from './foods.mjs';
+import {catalog,normalizeProduct,normalizeRestaurant} from './foods.mjs';
+import {catalogSummary,searchCatalog} from './catalog.mjs';
 
 export class ApiError extends Error {constructor(status,message){super(message);this.status=status;}}
 const fail=(status,message)=>{throw new ApiError(status,message);};
@@ -9,6 +10,14 @@ const id=()=>crypto.randomUUID();
 const string=(v,label,max=100)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>max)fail(400,`${label} must be 1–${max} characters.`);return v.trim();};
 const number=(v,label,min,max)=>{if(typeof v!=='number'||!Number.isFinite(v)||v<min||v>max)fail(400,`${label} must be between ${min} and ${max}.`);return v;};
 const nutrients=data=>Object.fromEntries(['calories','protein','carbs','fat'].map(k=>[k,number(data[k],k,0,k==='calories'?20000:2000)]));
+function nutritionReference(data){
+ if(!data)return null;
+ if(!['g','ml','serving'].includes(data.unit))fail(400,'Confirm the food portion unit.');
+ const ref={foodId:string(data.foodId,'Food ID',180),provider:string(data.provider,'Food source',100),unit:data.unit,amount:number(data.amount,'Food amount',.01,10000),basis:number(data.basis,'Food nutrient basis',.01,10000)};
+ if(data.year!==undefined)ref.year=number(data.year,'Menu year',1900,2100);
+ if(data.url){let url;try{url=new URL(string(data.url,'Source URL',1500));}catch{fail(400,'The food source URL is invalid.');}if(url.protocol!=='https:')fail(400,'Food source links must use HTTPS.');ref.url=url.href;}
+ return ref;
+}
 function targets(data){const n=nutrients(data);if(Object.values(n).some(v=>v<=0))fail(400,'Each target must be greater than zero.');return n;}
 function validZone(zone){try{new Intl.DateTimeFormat('en-US',{timeZone:zone}).format();return zone;}catch{fail(400,'Choose a valid IANA time zone.');}}
 const hash=async text=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)))).map(v=>v.toString(16).padStart(2,'0')).join('');
@@ -56,11 +65,11 @@ export async function handleApi(request,ctx){
     const p=uid===actor?user:profile(await first('SELECT * FROM users WHERE id=?',uid));if(!p)fail(404,'Member not found.');
     const [rows,events]=await Promise.all([all('SELECT * FROM days WHERE user_id=? ORDER BY day LIMIT 5000',uid),all("SELECT a.*,r.status AS review_status FROM activity a LEFT JOIN reviews r ON r.event_id=a.id WHERE a.user_id=? AND a.removed_at IS NULL ORDER BY a.at LIMIT 50000",uid)]);
     const records=Object.fromEntries(rows.map(r=>[r.day,{entries:[],steps:r.steps,stepSource:r.step_source,frozen:!!r.frozen,targets:parse(r.targets,{}),plannedSplit:r.planned_split,ruleVersion:r.rule_version}]));
-    for(const e of events)if(records[e.day])records[e.day].entries.push({id:e.id,type:e.type,title:e.title,minutes:e.minutes,calories:e.calories,protein:e.protein,carbs:e.carbs,fat:e.fat,source:e.source,sourceId:e.source_id,at:e.at,reviewStatus:e.review_status});
+    for(const e of events)if(records[e.day])records[e.day].entries.push({id:e.id,type:e.type,title:e.title,minutes:e.minutes,calories:e.calories,protein:e.protein,carbs:e.carbs,fat:e.fat,nutrition:parse(e.nutrition,null),source:e.source,sourceId:e.source_id,at:e.at,reviewStatus:e.review_status});
     return {version:2,profile:p,records};
   }
   async function member(leagueId){const m=await first('SELECT l.*,m.joined_at FROM leagues l JOIN members m ON m.league_id=l.id WHERE l.id=? AND m.user_id=?',leagueId,actor);if(!m)fail(403,'You are not a member of this league.');return m;}
-  function activityStmt(data,key=today,source='manual',sourceId=data.id){return q('INSERT OR IGNORE INTO activity (id,user_id,day,type,title,minutes,calories,protein,carbs,fat,source,source_id,at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',data.id,actor,key,data.type,data.title,data.minutes||0,data.calories||0,data.protein||0,data.carbs||0,data.fat||0,source,sourceId,data.at||stamp,stamp);}
+  function activityStmt(data,key=today,source='manual',sourceId=data.id){return q('INSERT OR IGNORE INTO activity (id,user_id,day,type,title,minutes,calories,protein,carbs,fat,nutrition,source,source_id,at,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',data.id,actor,key,data.type,data.title,data.minutes||0,data.calories||0,data.protein||0,data.carbs||0,data.fat||0,data.nutrition?JSON.stringify(data.nutrition):null,source,sourceId,data.at||stamp,stamp);}
   async function finishFocus(t){
     const elapsed=sessionElapsed(t,now);if(elapsed<1000)fail(400,'Focus for at least a second before finishing.');
     const intervals=parse(t.intervals,[]);if(t.status==='running')intervals.push([t.started_at,Math.min(now,t.started_at+Math.max(0,t.duration*60000-t.elapsed))]);
@@ -91,7 +100,7 @@ export async function handleApi(request,ctx){
     if(!['focus','workout','cardio','food','distraction'].includes(type))fail(400,'Choose a valid activity type.');
     const data={id:eventId,type,title:string(body.title,'Activity name'),at:stamp};
     if(['focus','cardio','distraction'].includes(type))data.minutes=number(body.minutes,'Minutes',1,1440);
-    if(type==='food')Object.assign(data,nutrients(body));
+    if(type==='food')Object.assign(data,nutrients(body),{nutrition:nutritionReference(body.nutrition)});
     if(body.day&&body.day!==today)fail(400,'Manual activity can only be logged in the current scoring day.');
     const existing=await first('SELECT id,user_id FROM activity WHERE id=?',eventId);if(existing){if(existing.user_id!==actor)fail(409,'Choose a new activity ID.');return json({ok:true,duplicate:true});}
     const statements=[activityStmt(data),auditStmt('activity.created',{id:eventId,type})];
@@ -167,14 +176,33 @@ export async function handleApi(request,ctx){
     await db.batch(statements);return json({ok:true});
   }
   if(path[0]==='foods'&&method==='GET'){
-    const query=(url.searchParams.get('q')||'').trim().slice(0,100),local=catalog.filter(x=>x.name.toLowerCase().includes(query.toLowerCase()));
-    if(url.searchParams.get('remote')!=='1'||query.length<2)return json({foods:local,source:'starter'});
+    if(path[1]==='sources')return json({catalog:catalogSummary()});
+    const query=(url.searchParams.get('q')||'').trim().slice(0,100),provider=url.searchParams.get('provider')||(url.searchParams.get('remote')==='1'?'off':'catalog'),collection=url.searchParams.get('collection')||'all',chain=url.searchParams.get('chain')||'';
+    if(!['catalog','restaurant-live','off'].includes(provider))fail(400,'Choose a food database.');
+    if(!['all','general','indian','restaurant','grocery'].includes(collection))fail(400,'Choose a food collection.');
+    let local;
+    try{local=await searchCatalog(query,{assets:env.ASSETS,collection,chain,offset:url.searchParams.get('offset'),origin:url.origin});}
+    catch(error){if(env.ASSETS)console.warn('Food catalog asset search failed:',error.message);local={foods:catalog.filter(x=>x.name.toLowerCase().includes(query.toLowerCase())),source:'starter',warning:'The full catalog is temporarily unavailable. Reference foods and manual entry are available.'};}
+    if(provider==='catalog'||query.length<2)return json(local);
+    if(provider==='restaurant-live'){
+      if(env.ENABLE_LIVE_RESTAURANTS==='false')fail(503,'Live restaurant search is disabled. Use the menu archive or manual entry.');
+      await limit('restaurant-live-global',4);await limit(actor+':restaurant-live',3);
+      try{
+        const endpoint=new URL('https://www.healthyfastfood.org/api/v1/search');
+        for(const [k,v] of Object.entries({q:query,market:'US',limit:'25',offset:String(Math.max(0,Math.min(1000,Number(url.searchParams.get('offset'))||0)))}))endpoint.searchParams.set(k,v);
+        const res=await (ctx.fetcher||fetch)(endpoint,{headers:{'User-Agent':'StrideFocusHealth/3.0 (https://github.com/asthanatanuj/stride-focus-health)'},signal:AbortSignal.timeout(12000)});
+        if(!res.ok)throw new Error('provider unavailable');
+        const payload=await res.json(),foods=(payload.items||[]).map(normalizeRestaurant).filter(Boolean);
+        return json({foods,source:'healthyfastfood',nextOffset:payload.offset+payload.item_count<payload.total_matches?payload.offset+payload.item_count:null,
+          attribution:'Nutrition data: HealthyFastFood',attributionUrl:'https://healthyfastfood.org',hint:'Live provider lookup · United States · Check item size and location.'});
+      }catch{return json({...local,warning:'Live restaurant search is unavailable or rate limited. Showing the local catalog; archive entries show their historical year.'});}
+    }
     await limit('food-search-global',8);await limit(actor+':food-search',5);
     try{
-      const endpoint=new URL('https://world.openfoodfacts.org/cgi/search.pl');for(const [k,v] of Object.entries({search_terms:query,search_simple:'1',action:'process',json:'1',page_size:'15',fields:'code,product_name,brands,nutriments'}))endpoint.searchParams.set(k,v);
+      const endpoint=new URL('https://world.openfoodfacts.org/cgi/search.pl');for(const [k,v] of Object.entries({search_terms:query,search_simple:'1',action:'process',json:'1',page_size:'15',fields:'code,product_name,brands,nutriments,quantity,serving_quantity_unit'}))endpoint.searchParams.set(k,v);
       const res=await (ctx.fetcher||fetch)(endpoint,{headers:{'User-Agent':'StrideFocusHealth/2.0 (https://github.com/asthanatanuj/stride-focus-health)'},signal:AbortSignal.timeout(12000)});if(!res.ok)throw new Error('provider unavailable');
-      const payload=await res.json(),foods=(payload.products||[]).map(normalizeProduct).filter(Boolean);return json({foods:[...foods,...local],source:'Open Food Facts',attribution:'Open Food Facts contributors · ODbL',url:'https://world.openfoodfacts.org'});
-    }catch{return json({foods:local,source:'starter',warning:'The food database is temporarily unavailable. Reference foods and manual entry still work.'});}
+      const payload=await res.json(),foods=(payload.products||[]).map(normalizeProduct).filter(Boolean);return json({foods,source:'Open Food Facts',attribution:'Open Food Facts contributors · ODbL',attributionUrl:'https://world.openfoodfacts.org'});
+    }catch{return json({...local,warning:'Open Food Facts is temporarily unavailable. Showing the local catalog instead.'});}
   }
   if(path[0]==='integrations'&&path[1]==='hevy'&&method==='DELETE'){
     await db.batch([q("DELETE FROM connections WHERE user_id=? AND provider='hevy'",actor),auditStmt('hevy.disconnected',{})]);return json({ok:true});

@@ -14,6 +14,7 @@ export const activity = sqliteTable('activity', {
   id:text('id').primaryKey(),userId:text('user_id').notNull().references(()=>users.id),day:text('day').notNull(),
   type:text('type').notNull(),title:text('title').notNull(),minutes:real('minutes').notNull().default(0),
   calories:real('calories').notNull().default(0),protein:real('protein').notNull().default(0),carbs:real('carbs').notNull().default(0),fat:real('fat').notNull().default(0),
+  nutrition:text('nutrition'),
   source:text('source').notNull(),sourceId:text('source_id').notNull(),at:text('at').notNull(),createdAt:text('created_at').notNull(),removedAt:text('removed_at'),
 },t=>[uniqueIndex('activity_source_unique').on(t.userId,t.source,t.sourceId),index('activity_user_day').on(t.userId,t.day)]);
 export const leagues = sqliteTable('leagues', {id:text('id').primaryKey(),name:text('name').notNull(),ownerId:text('owner_id').notNull().references(()=>users.id),inviteHash:text('invite_hash').notNull(),createdAt:text('created_at').notNull()});

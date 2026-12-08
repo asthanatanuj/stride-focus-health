@@ -70,7 +70,7 @@ Manual logs and uploaded files remain self-reported. A timer proves elapsed time
 
 Hevy requires the user's valid personal API key. Background Apple Health synchronization still needs an authorized native companion; browser file import works now. Overlap and cross-window filtering is conservative, so imported totals can be lower than the Health app's summary. Choose one source and inspect the preview.
 
-Nutrition defaults and reference foods are examples, not individualized recommendations. Check package labels and set targets from your own plan. Food-provider queries are explicit button actions and rate limited; manual entry remains available if the provider is down. Current-day Hevy imports match the title keyword and first 10 recent provider records; mismatches are reported rather than silently awarding adherence.
+Nutrition defaults and reference foods are examples, not individualized recommendations. Check package labels and set targets from your own plan. The local catalog contains 512,197 foods, including Indian foods and historical U.S. chain menus. Static search needs no provider key. Optional live-provider queries are explicit button actions and rate limited; manual entry remains available if a provider is down. Current-day Hevy imports match the title keyword and first 10 recent provider records; mismatches are reported rather than silently awarding adherence.
 
 ## Providers
 
@@ -79,3 +79,7 @@ Nutrition defaults and reference foods are examples, not individualized recommen
 - [Apple HealthKit authorization](https://developer.apple.com/documentation/healthkit/authorizing-access-to-health-data)
 
 The maintained Sites/Vinext integration under `scripts/` and `worker/` preserves dispatch-owned identity, deployment metadata, and D1 provisioning. Generated output, local databases, environment files, and credentials are excluded from Git.
+
+Food catalog
+
+Search includes collection and chain filters, barcode tokens, portion presets, explicit mass/volume/serving units, source credits, historical years, and manual confirmation for missing nutrition. Logged portions retain a source reference while remaining self-reported. See [catalog documentation and licenses](data/food-catalog/README.md) for coverage, exports, rebuild instructions and live-provider license limits.
