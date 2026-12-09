@@ -2,10 +2,10 @@ import {basisLabel,defaultPortion} from '/food-portions.mjs';
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n).toLocaleString('en-US',{maximumFractionDigits:1});
 const href=value=>{try{const u=new URL(value);return u.protocol==='https:'?esc(u.href):'#';}catch{return '#';}};
-const link=(url,label)=>`<a href="${href(url)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗</a>`;
+const link=(url,label)=>`<a href="${href(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
 export function catalogIntro(info) {
-  return info ? `<strong>${fmt(info.total)} foods. One place to look.</strong><span>Indian dishes & staples · U.S. chain menu archive · Groceries</span>` : '<strong>A bigger pantry for your day.</strong><span>Loading catalog coverage…</span>';
+  return info ? `<strong>${fmt(info.total)} foods, including Indian dishes and U.S. menus.</strong>` : '<strong>Loading the food catalog…</strong>';
 }
 export function catalogCredits(info) {
   if(!info)return '';
@@ -13,12 +13,12 @@ export function catalogCredits(info) {
 }
 export function foodSearchView(info) {
   return `<div class="catalog-intro" id="catalog-intro">${catalogIntro(info)}</div>
-    <form id="food-search-form"><label>Food, brand, chain or barcode<div class="food-search-row"><input name="query" placeholder="Try biryani, Big Mac or Greek yogurt" required minlength="2" maxlength="100" autocomplete="off"><button class="button primary" type="submit">Search</button></div></label>
-    <div class="catalog-filters"><label>Database<select name="provider" id="food-provider"><option value="catalog">Local catalog</option><option value="restaurant-live">Live U.S. restaurant menus</option><option value="off">Open Food Facts (live)</option></select></label><label id="food-collection-wrap">Collection<select name="collection" id="food-collection"><option value="all">All foods</option><option value="indian">Indian dishes & staples</option><option value="restaurant">U.S. restaurant archive</option><option value="general">USDA everyday foods</option><option value="grocery">Packaged groceries</option></select></label></div>
+    <form id="food-search-form"><label><span class="sr-only">Food, brand, chain or barcode</span><div class="food-search-row"><input name="query" aria-label="Search foods" placeholder="Food, brand or barcode" required minlength="2" maxlength="100" autocomplete="off"><button class="button primary" type="submit">Search</button></div></label>
+    <div class="catalog-filter-row"><label id="food-collection-wrap"><span class="sr-only">Collection</span><select name="collection" id="food-collection" aria-label="Food collection"><option value="all">All foods</option><option value="indian">Indian dishes & staples</option><option value="restaurant">U.S. restaurant archive</option><option value="general">USDA everyday foods</option><option value="grocery">Packaged groceries</option></select></label><details class="food-source-options"><summary>Sources</summary><div><label>Search source<select name="provider" id="food-provider"><option value="catalog">Stride catalog</option><option value="restaurant-live">Live U.S. restaurant menus</option><option value="off">Open Food Facts (live)</option></select></label><p class="form-help" id="food-provider-help">Everyday foods and labels. Restaurant records show their archive year.</p></div></details></div>
     <label id="food-chain-wrap" hidden>Restaurant chain<select name="chain" id="food-chain"><option value="">All chains</option>${chainOptions(info)}</select></label>
-    <p class="form-help" id="food-provider-help">Search the downloaded catalog without a third-party API call.</p></form>
-    <div class="food-suggestions"><span>Start with</span>${['Paneer','Biryani','McDonald’s','Chipotle','Oats'].map(q=>`<button type="button" data-food-query="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-    <div id="food-results" aria-live="polite"><p class="form-help">Search by preparation or size for a closer match. Raw and cooked foods have different nutrition.</p></div><div id="catalog-credits">${catalogCredits(info)}</div>`;
+    </form>
+    <div class="food-suggestions">${['Paneer','Biryani','Oats'].map(q=>`<button type="button" data-food-query="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+    <div id="food-results" aria-live="polite"></div><div id="catalog-credits">${catalogCredits(info)}</div>`;
 }
 export function chainOptions(info) {
   return info?Object.entries(info.chains).map(([name,count])=>`<option value="${esc(name)}">${esc(name)} (${fmt(count)})</option>`).join(''):'';
@@ -31,9 +31,8 @@ export function foodResultView(foods,result) {
 }
 export function foodSourceView(food) {
   return `<div class="food-source-tags"><span>${esc(food.source)}</span>${food.year?`<span>${food.year} archive</span>`:''}${food.country?`<span>${esc(food.country)}</span>`:''}</div>${food.brand?`<p class="food-brand">${esc(food.brand)}</p>`:''}
-    ${food.description?`<p class="food-description">${esc(food.description.slice(0,650))}${food.description.length>650?'…':''}</p>`:''}
     ${food.note?`<p class="form-help food-source-note">${esc(food.note)}</p>`:''}
-    <div class="food-source-links">${food.url?link(food.url,'Source record'):''}${food.officialUrl?link(food.officialUrl,'Restaurant nutrition'):''}${food.license?`<span>${esc(food.license)}</span>`:''}</div>
+    <details class="food-source-details"><summary>Source details</summary>${food.description?`<p class="food-description">${esc(food.description.slice(0,650))}${food.description.length>650?'…':''}</p>`:''}<div class="food-source-links">${food.url?link(food.url,'Source record'):''}${food.officialUrl?link(food.officialUrl,'Restaurant nutrition'):''}${food.license?`<span>${esc(food.license)}</span>`:''}</div></details>
     ${food.sourceKey==='healthyfastfood'?`<p class="form-help">${link('https://healthyfastfood.org','Nutrition data: HealthyFastFood')}${food.updated?' · Provider checked '+esc(food.updated.slice(0,10)):''}</p>`:''}`;
 }
 export function portionFields(food,index) {

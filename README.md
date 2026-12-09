@@ -46,8 +46,8 @@ For local Hevy connection testing, set `INTEGRATION_ENCRYPTION_KEY` in an ignore
 | `core/health.mjs` | Streaming health import and conservative overlap handling |
 | `core/foods.mjs` | Reference foods and provider normalization |
 | `app/api/[...path]/route.ts` | Trusted hosted identity and D1 binding |
-| `ui/index.html`, `public/client.mjs` | Accessible browser application |
-| `public/styles.css`, `public/v2.css` | Responsive Stride interface |
+| `ui/index.html`, `public/client.mjs`, `public/today-ui.mjs` | Browser application and compact Today view |
+| `public/minimal.css`, `public/food-catalog.css` | Responsive Stride interface and food search |
 | `db/schema.ts`, `drizzle/` | Versioned database schema and migrations |
 | `.openai/hosting.json` | Existing Site identity and D1 binding |
 | `tests/` | Scoring, API integration, and health-import regression checks |
@@ -64,11 +64,15 @@ Round each pillar to one decimal, sum the base, round the streak bonus to one de
 
 ## Product boundaries
 
+Today centers on the focus timer, four daily progress rows, and a compact circle summary. Secondary details live in navigation and expandable sections. The visual redesign preserves scoring and API behavior.
+
+The [consumer-readiness research and launch plan](docs/consumer-readiness-2026-12-08.md) reviews the current code, native architecture, provider permissions, privacy/deletion, operating costs, and the prioritized work before external beta/public launch. Those recommendations are a backlog, not implemented launch guarantees.
+
 The hosted Site keeps its existing private audience. A league code does not grant Site access: the owner must separately share the Site with intended visitors. No invitations or messages are sent automatically.
 
 Manual logs and uploaded files remain self-reported. A timer proves elapsed time, not attention; native distracting-app monitoring is not installed. Hevy confirms record provenance, not exercise quality. Peer review requires an independent account but cannot eliminate collusion. Trust labels never affect points.
 
-Hevy requires the user's valid personal API key. Background Apple Health synchronization still needs an authorized native companion; browser file import works now. Overlap and cross-window filtering is conservative, so imported totals can be lower than the Health app's summary. Choose one source and inspect the preview.
+The current Hevy connector requires the user's valid personal API key. A consumer integration should use Hevy's reviewed OAuth flow and comply with its approved sharing/deletion scope; the current disconnect retains imported logs, so this is a release blocker or reason to disable the connector for external testers. Background Apple Health synchronization still needs an authorized native companion; browser file import works now. Overlap and cross-window filtering is conservative, so imported totals can be lower than the Health app's summary. Choose one source and inspect the preview.
 
 Nutrition defaults and reference foods are examples, not individualized recommendations. Check package labels and set targets from your own plan. The local catalog contains 512,197 foods, including Indian foods and historical U.S. chain menus. Static search needs no provider key. Optional live-provider queries are explicit button actions and rate limited; manual entry remains available if a provider is down. Current-day Hevy imports match the title keyword and first 10 recent provider records; mismatches are reported rather than silently awarding adherence.
 
