@@ -47,7 +47,7 @@ For local Hevy connection testing, set `INTEGRATION_ENCRYPTION_KEY` in an ignore
 | `core/foods.mjs` | Reference foods and provider normalization |
 | `app/api/[...path]/route.ts` | Trusted hosted identity and D1 binding |
 | `ui/index.html`, `public/client.mjs`, `public/today-ui.mjs` | Browser application and compact Today view |
-| `public/minimal.css`, `public/food-catalog.css` | Responsive Stride interface and food search |
+| `public/minimal.css`, `public/dark.css`, `public/food-catalog.css` | Responsive interface, saved appearance, and food search |
 | `db/schema.ts`, `drizzle/` | Versioned database schema and migrations |
 | `.openai/hosting.json` | Existing Site identity and D1 binding |
 | `tests/` | Scoring, API integration, and health-import regression checks |
@@ -63,6 +63,8 @@ Calories, protein, carbohydrate, and fat each contribute equally to the 25 nutri
 Round each pillar to one decimal, sum the base, round the streak bonus to one decimal, and add it. A 70-point base day extends the streak. Each seven active streak days adds 5%, up to 15%. Earn one freeze per seven qualifying days in the current calendar month, capped at two. Freeze before reset to preserve length without adding points or an active day; unused freezes expire monthly.
 
 ## Product boundaries
+
+Dark mode is the default, with a saved light-mode option in the header. The timer has a live progress ring, completed habits show a checkmark, and successful saves display real point gains. Motion respects the reduced-motion preference.
 
 Today centers on the focus timer, four daily progress rows, and a compact circle summary. Secondary details live in navigation and expandable sections. The visual redesign preserves scoring and API behavior.
 
